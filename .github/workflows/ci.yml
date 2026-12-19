@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
@@ -45,7 +45,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 25
     services: *postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
@@ -78,7 +78,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build --target migrate -t horsehub:migrate .
       - run: docker run --rm --network host -e DATABASE_URL horsehub:migrate
       - run: docker build --secret id=database_url,env=DATABASE_URL --network host --build-arg NEXT_PUBLIC_SITE_URL=http://localhost:3000 -t horsehub:ci .
