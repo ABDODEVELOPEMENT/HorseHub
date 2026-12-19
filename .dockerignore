@@ -1,0 +1,17 @@
+**/node_modules
+.next
+.next-e2e
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+coverage
+docs
+e2e
+tests
+images
+public/uploads
+*.log
+*.tsbuildinfo

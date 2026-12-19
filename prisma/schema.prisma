@@ -1,0 +1,928 @@
+// HorseHub — PostgreSQL schema
+// Conventions:
+// - Seller-declared facts live on Horse / HorseDocument.
+// - Independently verified facts live in HorseVerification (who verified, when, against which document).
+// - Money is stored in minor units (cents) as Int to avoid floating point errors.
+// - Extra CHECK constraints are added in migration SQL (see prisma/migrations).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────── Enums
+
+enum Role {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum SellerType {
+  PRIVATE
+  BREEDER
+  PROFESSIONAL
+  STABLE
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum Gender {
+  MARE
+  STALLION
+  GELDING
+}
+
+enum Currency {
+  EUR
+  GBP
+  USD
+  AED
+  SAR
+  QAR
+  CHF
+}
+
+enum TrainingLevel {
+  UNBACKED
+  STARTED
+  NOVICE
+  INTERMEDIATE
+  ADVANCED
+  INTERNATIONAL
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  SOLD
+  REJECTED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum DocumentType {
+  PASSPORT
+  VETERINARY_REPORT
+  XRAY_REPORT
+  PEDIGREE_CERTIFICATE
+  STUDBOOK_REGISTRATION
+  COMPETITION_RECORD
+  OTHER
+}
+
+enum VerificationField {
+  IDENTITY
+  PEDIGREE
+  VETERINARY
+  OWNERSHIP
+  COMPETITION_RECORD
+}
+
+enum Region {
+  EUROPE
+  NORTH_AMERICA
+  GULF
+  REST_OF_WORLD
+}
+
+enum Plan {
+  FREE
+  PROFESSIONAL
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  INCOMPLETE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+}
+
+enum PaymentType {
+  SUBSCRIPTION
+  FEATURED_LISTING
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+enum ReportReason {
+  FRAUD
+  MISLEADING_INFORMATION
+  ANIMAL_WELFARE
+  DUPLICATE
+  INAPPROPRIATE_CONTENT
+  OTHER
+}
+
+enum ListingDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  UNPUBLISHED
+}
+
+enum EquipmentCategory {
+  SADDLES
+  BRIDLES
+  BOOTS_PADS
+  RUGS
+  RIDER_WEAR
+  GROOMING_STABLE
+  TRANSPORT
+  OTHER
+}
+
+enum ItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────── Identity & auth (Auth.js compatible)
+
+model User {
+  id             String        @id @default(cuid())
+  name           String?
+  email          String        @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  role           Role          @default(BUYER)
+  status         AccountStatus @default(ACTIVE)
+  // Raised by "sign out everywhere"; sessions opened with a lower number stop working.
+  sessionVersion Int           @default(0)
+
+  // Public seller profile
+  slug               String?            @unique
+  sellerType         SellerType?
+  bio                String?            @db.Text
+  phone              String?
+  website            String?
+  city               String?
+  countryId          String?
+  coverImage         String?
+  languages          String[]           @default([])
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verifiedAt         DateTime?
+
+  stripeCustomerId String? @unique
+
+  // Moderation: set when staff suspend the account, cleared on reactivation.
+  suspendedAt     DateTime?
+  suspendedReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  country             Country?             @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  accounts            Account[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  horses              Horse[]              @relation("HorseSeller")
+  stables             Stable[]
+  favorites           Favorite[]
+  buyerConversations  Conversation[]       @relation("ConversationBuyer")
+  sellerConversations Conversation[]       @relation("ConversationSeller")
+  messages            Message[]
+  subscriptions       Subscription[]
+  payments            Payment[]
+  reviewsReceived     Review[]             @relation("ReviewSeller")
+  reviewsWritten      Review[]             @relation("ReviewAuthor")
+  reportsFiled        Report[]             @relation("ReportReporter")
+  reportsAgainst      Report[]             @relation("ReportedUser")
+  reportsResolved     Report[]             @relation("ReportResolver")
+  verificationsDone   HorseVerification[]
+  listingReviews      ListingReview[]      @relation("ListingReviewer")
+  equipment           Equipment[]          @relation("EquipmentSeller")
+  equipmentFavorites  EquipmentFavorite[]
+  adminActionsDone    AdminAction[]        @relation("AdminActionActor")
+  adminActionsAbout   AdminAction[]        @relation("AdminActionTarget")
+  notifications       Notification[]
+
+  @@index([role, status])
+  @@index([verificationStatus])
+  @@index([countryId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────── Taxonomy
+
+model Country {
+  id       String   @id @default(cuid())
+  code     String   @unique @db.Char(2) // ISO 3166-1 alpha-2
+  name     String
+  slug     String   @unique
+  region   Region
+  currency Currency
+
+  horses    Horse[]
+  users     User[]
+  stables   Stable[]
+  breeds    Breed[]     @relation("BreedOrigin")
+  equipment Equipment[]
+}
+
+model Breed {
+  id                 String  @id @default(cuid())
+  name               String  @unique
+  slug               String  @unique
+  description        String  @db.Text
+  history            String? @db.Text
+  temperament        String?
+  typicalHeightMinCm Int?
+  typicalHeightMaxCm Int?
+  imageUrl           String?
+  originCountryId    String?
+
+  originCountry Country? @relation("BreedOrigin", fields: [originCountryId], references: [id], onDelete: SetNull)
+  horses        Horse[]
+}
+
+model Discipline {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  description String  @db.Text
+  imageUrl    String?
+
+  horses    Horse[]
+  stables   Stable[]
+  equipment Equipment[]
+}
+
+// ─────────────────────────────────────────── Stables
+
+model Stable {
+  id                 String             @id @default(cuid())
+  slug               String             @unique
+  name               String
+  tagline            String?
+  description        String             @db.Text
+  ownerId            String
+  countryId          String
+  city               String
+  foundedYear        Int?
+  website            String?
+  logoUrl            String?
+  coverImage         String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  isFeatured         Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  country     Country      @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  disciplines Discipline[]
+  horses      Horse[]
+
+  @@index([countryId])
+  @@index([isFeatured])
+}
+
+// ─────────────────────────────────────────── Horses
+
+model Horse {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  headline    String?
+  description String  @db.Text
+
+  sellerId  String
+  stableId  String?
+  breedId   String
+  countryId String
+  city      String?
+
+  gender        Gender
+  birthDate     DateTime      @db.Date
+  heightCm      Int
+  color         String?
+  trainingLevel TrainingLevel
+
+  // Price: null + priceOnRequest = true means "price on request"
+  priceAmount    Int? // minor units (cents)
+  currency       Currency @default(EUR)
+  priceOnRequest Boolean  @default(false)
+  // Normalised price in EUR minor units, recomputed on write from reference FX rates.
+  // Used only for cross-currency filtering and sorting; never shown as a binding price.
+  priceEur       Int?
+
+  // Seller-declared pedigree & identification (NOT verified — see HorseVerification)
+  sire           String?
+  dam            String?
+  damSire        String?
+  studbook       String?
+  ueln           String? // Universal Equine Life Number
+  microchip      String?
+  passportNumber String?
+
+  status          ListingStatus @default(DRAFT)
+  rejectionReason String?
+  featuredUntil   DateTime?
+  publishedAt     DateTime?
+  soldAt          DateTime?
+  viewCount       Int           @default(0)
+
+  // Maintained by database triggers (migration 20261218230000_platform), never written by the app.
+  searchVector Unsupported("tsvector")?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller        User                @relation("HorseSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  stable        Stable?             @relation(fields: [stableId], references: [id], onDelete: SetNull)
+  breed         Breed               @relation(fields: [breedId], references: [id], onDelete: Restrict)
+  country       Country             @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  disciplines   Discipline[]
+  media         HorseMedia[]
+  documents     HorseDocument[]
+  hotspots      HorseHotspot[]
+  verifications HorseVerification[]
+  favorites     Favorite[]
+  conversations Conversation[]
+  reports       Report[]
+  payments      Payment[]
+  dailyStats    HorseDailyStat[]
+  moderation    ListingReview[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([status, featuredUntil])
+  @@index([status, priceEur])
+  @@index([breedId, status])
+  @@index([countryId, status])
+  @@index([sellerId, status])
+  @@index([birthDate])
+  @@index([heightCm])
+  // Also Horse_searchVector_idx and Horse_live_seller_idx: partial indexes, which only SQL can describe (migration live_listing_indexes).
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Horse_name_trgm_idx")
+}
+
+model HorseMedia {
+  id          String    @id @default(cuid())
+  horseId     String
+  type        MediaType
+  url         String
+  publicId    String? // Cloudinary public id, when hosted on Cloudinary
+  posterUrl   String? // video poster frame
+  width       Int?
+  height      Int?
+  durationSec Int?
+  alt         String?
+  credit      String? // photographer / licence attribution
+  creditUrl   String?
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@index([horseId, type, position])
+}
+
+/// Interactive points on the hero photograph (coordinates in % of the image).
+model HorseHotspot {
+  id       String @id @default(cuid())
+  horseId  String
+  x        Float
+  y        Float
+  label    String
+  detail   String
+  position Int    @default(0)
+
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@index([horseId])
+}
+
+model HorseDocument {
+  id        String             @id @default(cuid())
+  horseId   String
+  type      DocumentType
+  title     String
+  fileUrl   String
+  publicId  String?
+  isPublic  Boolean            @default(false)
+  issuedAt  DateTime?          @db.Date
+  issuer    String?
+  status    VerificationStatus @default(UNVERIFIED)
+  createdAt DateTime           @default(now())
+
+  horse         Horse               @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  verifications HorseVerification[]
+
+  @@index([horseId, type])
+}
+
+/// Independent verification of a horse fact, recorded by HorseHub staff.
+model HorseVerification {
+  id           String             @id @default(cuid())
+  horseId      String
+  field        VerificationField
+  status       VerificationStatus
+  summary      String // what was verified, e.g. "UELN matches passport"
+  documentId   String?
+  verifiedById String?
+  verifiedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  horse      Horse          @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  document   HorseDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  verifiedBy User?          @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@unique([horseId, field])
+}
+
+model HorseDailyStat {
+  horseId   String
+  date      DateTime @db.Date
+  views     Int      @default(0)
+  favorites Int      @default(0)
+  inquiries Int      @default(0)
+
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@id([horseId, date])
+}
+
+// ─────────────────────────────────────────── Engagement
+
+model Favorite {
+  userId    String
+  horseId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, horseId])
+  @@index([horseId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model EquipmentFavorite {
+  userId      String
+  equipmentId String
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, equipmentId])
+  @@index([equipmentId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  horseId       String?
+  equipmentId   String?
+  buyerId       String
+  sellerId      String
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  horse     Horse?     @relation(fields: [horseId], references: [id], onDelete: SetNull)
+  equipment Equipment? @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  buyer     User       @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller    User       @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@unique([horseId, buyerId, sellerId])
+  @@unique([equipmentId, buyerId, sellerId])
+  @@index([buyerId, lastMessageAt(sort: Desc)])
+  @@index([sellerId, lastMessageAt(sort: Desc)])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String    @db.Text
+  // Id chosen by the sender's browser, so a retried request can't store the message twice.
+  clientId       String?
+  deliveredAt    DateTime? // reached one of the recipient's open pages
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, clientId])
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+  // Plus a partial index on unread messages, "Message_unread_idx", which Prisma cannot describe.
+}
+
+enum NotificationType {
+  LISTING_APPROVED
+  LISTING_CHANGES_REQUESTED
+  LISTING_UNPUBLISHED
+  SELLER_VERIFIED
+  SELLER_UNVERIFIED
+  REPORT_REVIEWED
+  SECURITY
+}
+
+/// Something a member should know about, shown in their account. New messages are not repeated here.
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String           @db.Text
+  href      String? // path on this site
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  sellerId  String
+  authorId  String
+  rating    Int // 1–5, enforced by CHECK constraint
+  title     String?
+  body      String       @db.Text
+  status    ReviewStatus @default(PUBLISHED)
+  createdAt DateTime     @default(now())
+
+  seller User @relation("ReviewSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  author User @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, authorId])
+  @@index([sellerId, status])
+}
+
+/// Moderation history: one row per decision a staff member made on a listing.
+/// A staff decision on one listing: a horse or an equipment item (exactly one, enforced by a CHECK).
+model ListingReview {
+  id          String          @id @default(cuid())
+  horseId     String?
+  equipmentId String?
+  reviewerId  String?
+  decision    ListingDecision
+  reason      String?         @db.Text // shown to the seller for CHANGES_REQUESTED / UNPUBLISHED
+  createdAt   DateTime        @default(now())
+
+  horse     Horse?     @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  equipment Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  reviewer  User?      @relation("ListingReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([horseId, createdAt])
+  @@index([equipmentId, createdAt])
+}
+
+// ─────────────────────────────────────────── Equipment (tack, rider gear, transport)
+
+/// A second-hand or new equipment item for sale. Everything here is seller-declared.
+model Equipment {
+  id          String            @id @default(cuid())
+  slug        String            @unique
+  title       String
+  description String            @db.Text
+  category    EquipmentCategory
+  condition   ItemCondition
+  brand       String?
+  size        String?
+
+  sellerId  String
+  countryId String
+  city      String?
+
+  priceAmount Int // minor units
+  currency    Currency @default(EUR)
+  priceEur    Int // normalised copy for cross-currency filtering, see src/lib/currency.ts
+
+  status          ListingStatus @default(DRAFT)
+  rejectionReason String?
+  publishedAt     DateTime?
+  soldAt          DateTime?
+  viewCount       Int           @default(0)
+
+  // Maintained by database triggers (migration 20261218230000_platform), never written by the app.
+  searchVector Unsupported("tsvector")?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller        User                @relation("EquipmentSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  country       Country             @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  disciplines   Discipline[]
+  media         EquipmentMedia[]
+  conversations Conversation[]
+  moderation    ListingReview[]
+  favorites     EquipmentFavorite[]
+  reports       Report[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([status, category])
+  @@index([status, priceEur])
+  @@index([sellerId, status])
+  @@index([countryId, status])
+  // Also Equipment_searchVector_idx and Equipment_live_seller_idx: partial indexes, which only SQL can describe (migration live_listing_indexes).
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Equipment_title_trgm_idx")
+}
+
+model EquipmentMedia {
+  id          String   @id @default(cuid())
+  equipmentId String
+  url         String
+  publicId    String?
+  width       Int?
+  height      Int?
+  alt         String?
+  credit      String?
+  creditUrl   String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@index([equipmentId, position])
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  reporterId     String?
+  horseId        String?
+  equipmentId    String?
+  reportedUserId String?
+  reason         ReportReason
+  details        String       @db.Text
+  status         ReportStatus @default(OPEN)
+  resolution     String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  reporter     User?         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  horse        Horse?        @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  equipment    Equipment?    @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  reportedUser User?         @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  resolvedBy   User?         @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  actions      AdminAction[]
+
+  @@index([status, createdAt])
+  @@index([horseId])
+  @@index([equipmentId])
+  @@index([reportedUserId, status])
+  @@index([reporterId, createdAt])
+}
+
+enum AdminActionType {
+  ROLE_CHANGED
+  SUSPENDED
+  REACTIVATED
+  SELLER_VERIFIED
+  SELLER_UNVERIFIED
+  PASSWORD_RESET_SENT
+  REPORT_REVIEWING
+  REPORT_RESOLVED
+  REPORT_DISMISSED
+  REPORT_REOPENED
+}
+
+/**
+ * Append-only record of staff actions on accounts and reports.
+ */
+model AdminAction {
+  id           String          @id @default(cuid())
+  actorId      String?
+  targetUserId String?
+  reportId     String?
+  type         AdminActionType
+  note         String?         @db.Text
+  createdAt    DateTime        @default(now())
+
+  actor      User?   @relation("AdminActionActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUser User?   @relation("AdminActionTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  report     Report? @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([reportId, createdAt(sort: Desc)])
+}
+
+// ─────────────────────────────────────────── Billing (Stripe is the source of truth; these mirror it)
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  plan                 Plan
+  status               SubscriptionStatus
+  stripeSubscriptionId String             @unique
+  stripePriceId        String
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  userId                  String
+  type                    PaymentType
+  status                  PaymentStatus @default(PENDING)
+  amount                  Int // minor units
+  currency                String        @db.VarChar(3)
+  horseId                 String?
+  subscriptionId          String?
+  stripeCheckoutSessionId String?       @unique
+  stripePaymentIntentId   String?       @unique
+  stripeInvoiceId         String?       @unique
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horse        Horse?        @relation(fields: [horseId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+// ─────────────────────────────────────────── Content
+
+model BlogPost {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  title          String
+  excerpt        String
+  body           String    @db.Text
+  coverImage     String
+  coverCredit    String?
+  category       String
+  authorName     String
+  readingMinutes Int
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([publishedAt(sort: Desc)])
+}
+
+model ContactMessage {
+  id        String    @id @default(cuid())
+  name      String
+  email     String
+  topic     String
+  body      String    @db.Text
+  handledAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────── Platform (audit trail, jobs, rate limits)
+
+/// Append-only security log. No foreign keys: an entry outlives the account it is about.
+/// A trigger refuses UPDATE and DELETE outside the retention job.
+model AuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // e.g. "auth.login.failed", see src/server/services/audit.ts
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipHash     String? // keyed hash: the same address can be recognised, not read
+  userAgent  String?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([targetId, createdAt(sort: Desc)])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// Background work (emails, clean-up), claimed with FOR UPDATE SKIP LOCKED.
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  status      JobStatus @default(QUEUED)
+  dedupeKey   String?   @unique
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  lockedAt    DateTime?
+  lastError   String?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, runAt])
+}
+
+/// Fixed-window counters shared by every server process.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

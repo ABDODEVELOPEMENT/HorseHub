@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "horsehub-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "horsehub-dev-3027", "runtimeExecutable": "npx", "runtimeArgs": ["next", "dev", "--port", "3027"], "port": 3027 }
+  ]
+}

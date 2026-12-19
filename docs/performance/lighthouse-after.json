@@ -1,0 +1,59 @@
+{
+  "label": "after",
+  "preset": "mobile, simulated throttling",
+  "runs": 3,
+  "results": {
+    "/": {
+      "performance": 76,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "performanceRuns": "70/76/77",
+      "fcpMs": 1277,
+      "lcpMs": 4133,
+      "tbtMs": 399,
+      "cls": 0,
+      "kb": 863,
+      "failing": "mainthread-work-breakdown, largest-contentful-paint-element, uses-responsive-images, dom-size"
+    },
+    "/horses-for-sale": {
+      "performance": 72,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "performanceRuns": "71/72/73",
+      "fcpMs": 973,
+      "lcpMs": 4693,
+      "tbtMs": 442,
+      "cls": 0,
+      "kb": 828,
+      "failing": "mainthread-work-breakdown, largest-contentful-paint-element, uses-responsive-images"
+    },
+    "/horses/[slug]": {
+      "performance": 74,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "performanceRuns": "73/74/76",
+      "fcpMs": 1035,
+      "lcpMs": 4394,
+      "tbtMs": 399,
+      "cls": 0,
+      "kb": 584,
+      "failing": "mainthread-work-breakdown, largest-contentful-paint-element, uses-responsive-images, meta-description"
+    },
+    "/login": {
+      "performance": 83,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 66,
+      "performanceRuns": "80/83/84",
+      "fcpMs": 848,
+      "lcpMs": 3534,
+      "tbtMs": 335,
+      "cls": 0.024,
+      "kb": 443,
+      "failing": "largest-contentful-paint-element, is-crawlable"
+    }
+  }
+}

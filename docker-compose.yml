@@ -1,0 +1,47 @@
+# Local development.
+#   docker compose up -d db      only PostgreSQL; run `npm run dev` on your machine
+#   docker compose up            PostgreSQL, migrations and the development server
+# The password is for this local database only, which listens on this computer only.
+
+name: horsehub
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: horsehub
+      POSTGRES_PASSWORD: local-development-only
+      POSTGRES_DB: horsehub
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U horsehub -d horsehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment: &database
+      DATABASE_URL: postgresql://horsehub:local-development-only@db:5432/horsehub?schema=public
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: { context: ., target: dev }
+    environment:
+      <<: *database
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env (create one with `npx auth secret`)}
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      REALTIME_DRIVER: postgres
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    develop:
+      watch:
+        - { action: sync, path: ./src, target: /app/src }
+        - { action: sync, path: ./public, target: /app/public }
+        - { action: rebuild, path: package-lock.json }
+
+volumes:
+  db-data:

@@ -1,0 +1,45 @@
+{
+  "label": "before",
+  "horses": 50000,
+  "equipment": 20000,
+  "node": "v20.18.0",
+  "unit": "ms to last byte",
+  "results": {
+    "Home page (static shell)": {
+      "median": 81,
+      "p95": 347,
+      "max": 347,
+      "samples": 15
+    },
+    "Marketplace, no filter (by page)": {
+      "median": 129,
+      "p95": 160,
+      "max": 160,
+      "samples": 15
+    },
+    "Text search, common word": {
+      "median": 215,
+      "p95": 278,
+      "max": 278,
+      "samples": 15
+    },
+    "Text search, no match": {
+      "median": 393,
+      "p95": 608,
+      "max": 608,
+      "samples": 15
+    },
+    "Text search + filters + price sort": {
+      "median": 99,
+      "p95": 133,
+      "max": 133,
+      "samples": 15
+    },
+    "Equipment search": {
+      "median": 83,
+      "p95": 103,
+      "max": 103,
+      "samples": 15
+    }
+  }
+}

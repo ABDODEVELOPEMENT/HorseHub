@@ -1,0 +1,45 @@
+{
+  "label": "after",
+  "horses": 50000,
+  "equipment": 20000,
+  "node": "v20.18.0",
+  "unit": "ms to last byte",
+  "results": {
+    "Home page (static shell)": {
+      "median": 70,
+      "p95": 175,
+      "max": 175,
+      "samples": 15
+    },
+    "Marketplace, no filter (by page)": {
+      "median": 83,
+      "p95": 100,
+      "max": 100,
+      "samples": 15
+    },
+    "Text search, common word": {
+      "median": 85,
+      "p95": 113,
+      "max": 113,
+      "samples": 15
+    },
+    "Text search, no match": {
+      "median": 70,
+      "p95": 96,
+      "max": 96,
+      "samples": 15
+    },
+    "Text search + filters + price sort": {
+      "median": 76,
+      "p95": 92,
+      "max": 92,
+      "samples": 15
+    },
+    "Equipment search": {
+      "median": 72,
+      "p95": 130,
+      "max": 130,
+      "samples": 15
+    }
+  }
+}
