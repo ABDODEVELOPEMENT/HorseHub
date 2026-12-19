@@ -9,7 +9,7 @@
 #   docker build --secret id=database_url,env=DATABASE_URL --network host -t horsehub .
 # The secret is mounted for one step and is not stored in the image.
 
-FROM node:22-bookworm-slim AS base
+FROM node:25-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
