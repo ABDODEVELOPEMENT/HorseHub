@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { demoMode } from "@/lib/demo";
 import { logger } from "@/server/logger";
 
 /**
@@ -11,6 +12,9 @@ import { logger } from "@/server/logger";
  * 404 when the slug is certainly not public, using the same rules as the pages;
  * anything else continues to the page as usual. It also marks filtered
  * marketplace views as noindex, which lets the page itself stay static.
+ *
+ * A demo skips the lookup: it would need its own copy of the sample database here,
+ * so unknown slugs get the not-found page with a 200 and noindex.
  */
 type Check = (slug: string) => Promise<boolean>;
 
@@ -31,7 +35,7 @@ const CHECKS: { pattern: RegExp; exists: Check }[] = [
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  for (const { pattern, exists } of CHECKS) {
+  for (const { pattern, exists } of demoMode ? [] : CHECKS) {
     const match = pattern.exec(path);
     if (!match) continue;
     let slug: string;

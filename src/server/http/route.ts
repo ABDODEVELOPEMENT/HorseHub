@@ -1,10 +1,11 @@
 import "server-only";
 import type { z } from "zod";
+import { DEMO_MESSAGE, demoMode } from "@/lib/demo";
 import type { Contract } from "../api/contract";
 import { currentActor, requireActor } from "../actor";
 import type { Actor } from "../authz";
 import { withRequestContext } from "../context";
-import { AppError, HTTP_STATUS, forbidden, invalid, notFound } from "../errors";
+import { AppError, HTTP_STATUS, forbidden, invalid, notFound, unavailable } from "../errors";
 import { metrics } from "../metrics";
 import { reportError } from "../report-error";
 import { hit } from "../services/rate-limit";
@@ -104,6 +105,7 @@ export function route<const C extends Contract>(contract: C, fn: (input: Input<C
   return (request: Request, context: { params: Promise<Record<string, unknown>> }): Promise<Response> =>
     handle(`/api/v1${contract.path}`, request, async () => {
       if (contract.method !== "GET" && isCrossSite(request.headers)) throw forbidden("Requests from other sites are not allowed.");
+      if (demoMode && contract.method !== "GET") throw unavailable(DEMO_MESSAGE);
       const actor = contract.access === "public" ? null : contract.access === "optional" ? await currentActor() : await requireActor(contract.access, "Please sign in.");
       await limitRequests(contract, actor, request);
 

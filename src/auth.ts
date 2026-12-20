@@ -1,8 +1,9 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
+import { demoMode } from "@/lib/demo";
 import { requestContext, withRequestContext } from "@/server/context";
 import { clientIp, contextFrom } from "@/server/http/client-info";
 import { logger } from "@/server/logger";
@@ -42,6 +43,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   pages: { signIn: "/login" },
   trustHost: true,
+  // Auth.js insists on a secret even though nobody can sign in to a demo. Otherwise it reads AUTH_SECRET.
+  ...(demoMode ? { secret: randomBytes(32).toString("base64url") } : {}),
   logger: {
     // A wrong password is expected and already counted; everything else is worth a log line.
     error: (error) => {

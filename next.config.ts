@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
+import { DEMO_DATA_FILE, isDemoBuild } from "./src/lib/demo";
 
 const dev = process.env.NODE_ENV !== "production";
+const demo = isDemoBuild(process.env);
+// A demo on Vercel needs no settings at all, so it takes its address from Vercel.
+if (demo && !process.env.NEXT_PUBLIC_SITE_URL && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+  process.env.NEXT_PUBLIC_SITE_URL = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+}
 const https = process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ?? false;
 const sentry = process.env.NEXT_PUBLIC_SENTRY_DSN ? [new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin] : [];
 
@@ -44,6 +50,12 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // The Docker image needs the self-contained server; `next start` needs the normal build.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // Fixed at build time, so a site built for a real database can never start as a demo.
+  env: demo ? { NEXT_PUBLIC_DEMO_MODE: "1" } : {},
+  serverExternalPackages: ["@electric-sql/pglite", "pglite-prisma-adapter"],
+  outputFileTracingIncludes: demo ? { "/**": [DEMO_DATA_FILE, "node_modules/@electric-sql/pglite/dist/**/*.{js,cjs,wasm,data}", "node_modules/@electric-sql/pglite/dist/{unaccent,pg_trgm}.tar.gz"] } : undefined,
+  // Pictures are served as static files. The development-only upload folder would otherwise pull all of them into every function.
+  outputFileTracingExcludes: { "/**": ["public/**/*", "images/**/*"] },
   turbopack: {
     rules: {
       "*.css": {

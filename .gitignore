@@ -35,6 +35,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# sample database of the demo build
+/.demo
+
 # vercel
 .vercel
 

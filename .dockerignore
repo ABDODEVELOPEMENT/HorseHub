@@ -7,6 +7,7 @@
 .env
 .env.*
 !.env.example
+.demo
 coverage
 docs
 e2e

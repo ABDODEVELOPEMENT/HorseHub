@@ -29,6 +29,16 @@ The image runs as a normal user, contains no development packages, and has a hea
 
 For local development, `docker compose up -d db` starts only PostgreSQL. `docker compose up` also runs the migrations and the development server.
 
+## On Vercel
+
+**Without a database (demo).** Import the repository and deploy; no settings are needed. When `DATABASE_URL` is missing, a Vercel build creates a sample database and ships it with the site. Pages, search and filters work. Accounts, messages and forms are switched off and say so, because nothing could be saved.
+
+To try it locally: `HORSEHUB_DEMO=1 npm run build`, then `npm start`. It doesn't touch the database in `.env`.
+
+**With a database.** Run the migrations, set the variables below for Production, and redeploy. With several server processes, live updates also need `REALTIME_DRIVER=postgres` and `DIRECT_DATABASE_URL`. Vercel stops idle servers, so background jobs can run late and live connections reconnect more often. This setup has not been tested yet.
+
+The mode is fixed when the site is built. Outside Vercel a missing `DATABASE_URL` is always an error.
+
 ## Variables
 
 [`.env.example`](../.env.example) describes every variable. A production server needs:

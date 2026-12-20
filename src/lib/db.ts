@@ -1,11 +1,14 @@
 import "server-only";
 import { PrismaClient } from "@prisma/client";
+import { demoMode } from "@/lib/demo";
+import { demoAdapter } from "@/lib/demo-db";
 import { logger } from "@/server/logger";
 import { metrics } from "@/server/metrics";
 
 /** Every query is timed for /api/metrics; slow ones are logged (the SQL only, never its values). */
 function create() {
   const client = new PrismaClient({
+    ...(demoMode ? { adapter: demoAdapter } : {}),
     log: [{ emit: "event", level: "query" }, { emit: "event", level: "warn" }, { emit: "event", level: "error" }],
   });
   const slowMs = Number(process.env.SLOW_QUERY_MS) || 500;

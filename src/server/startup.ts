@@ -1,4 +1,5 @@
 import "server-only";
+import { demoMode } from "@/lib/demo";
 import { checkEnv } from "./env";
 import { startWorker } from "./jobs/queue";
 import { logger } from "./logger";
@@ -7,6 +8,10 @@ import { closeStreams } from "./realtime/stream";
 
 /** Checks the configuration, connects error reporting and starts background work. */
 export async function startServer() {
+  if (demoMode) {
+    logger.warn("demo mode: sample data only, nothing is saved");
+    return; // no accounts, so there are no settings to check, mails to send or jobs to run
+  }
   const { errors, warnings } = checkEnv(process.env);
   for (const warning of warnings) logger.warn(`configuration: ${warning}`);
   if (errors.length > 0) {

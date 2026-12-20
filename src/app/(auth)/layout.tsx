@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { Logo } from "@/components/layout/logo";
+import { DemoNotice } from "@/components/ui/demo-notice";
+import { demoMode } from "@/lib/demo";
 
 /** Split-screen layout for sign-in and account pages. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -15,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
       <main id="main" className="flex flex-col px-6 py-8 sm:px-12">
         <Logo />
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">{children}</div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">{demoMode ? <DemoNotice /> : children}</div>
       </main>
     </div>
   );

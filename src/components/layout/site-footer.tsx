@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cacheLife } from "next/cache";
 import { Logo } from "./logo";
 import { FOOTER_NAV } from "./nav-links";
+import { DEMO_MESSAGE, demoMode } from "@/lib/demo";
 import { siteConfig } from "@/lib/seo";
 
 export function SiteFooter() {
@@ -49,9 +50,9 @@ export function SiteFooter() {
       <div className="border-t border-line">
         <div className="container-site flex flex-col gap-3 py-7 text-[0.7rem] uppercase tracking-[0.18em] text-mute md:flex-row md:items-center md:justify-between">
           <p>© <CopyrightYear /> {siteConfig.name}. All rights reserved.</p>
-          {siteConfig.sampleContentNotice && (
+          {(demoMode || siteConfig.sampleContentNotice) && (
             <p className="normal-case tracking-normal text-mute">
-              Listings, sellers and stables currently shown are sample content for demonstration.
+              {demoMode ? DEMO_MESSAGE : "Listings, sellers and stables currently shown are sample content for demonstration."}
             </p>
           )}
         </div>

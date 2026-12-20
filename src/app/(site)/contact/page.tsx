@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHero } from "@/components/layout/page-hero";
 import { ContactForm } from "@/components/forms/contact-form";
+import { DemoNotice } from "@/components/ui/demo-notice";
+import { demoMode } from "@/lib/demo";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -37,7 +39,7 @@ export default function ContactPage() {
           </div>
         </aside>
         <div className="border border-line p-6 md:p-10">
-          <ContactForm />
+          {demoMode ? <DemoNotice /> : <ContactForm />}
         </div>
       </div>
     </>

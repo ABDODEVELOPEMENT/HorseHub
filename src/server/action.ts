@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
+import { DEMO_MESSAGE, demoMode } from "@/lib/demo";
 import { withRequestContext, requestContext } from "./context";
 import { AppError, type ErrorCode, type FieldErrors } from "./errors";
 import { clientIp, contextFrom } from "./http/client-info";
@@ -16,6 +17,7 @@ export type ActionResult<T extends object = { message?: string }> = ({ ok: true 
  * Unexpected errors are reported and reach the user only as a reference number.
  */
 export async function runAction<T extends object>(name: string, fn: () => Promise<T>): Promise<({ ok: true } & T) | ActionFailure> {
+  if (demoMode) return { ok: false, code: "UNAVAILABLE", error: DEMO_MESSAGE };
   const context = contextFrom(await headers());
   return withRequestContext(context, async () => {
     const stop = metrics.actionDuration.startTimer({ action: name });

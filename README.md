@@ -124,7 +124,9 @@ Every command brings its own temporary PostgreSQL. Your data is never touched. D
 
 ## Deployment
 
-Any host that runs a container or Node.js and keeps connections open. Steps, proxy settings and scaling: [Deployment](docs/DEPLOYMENT.md).
+**Quick demo:** import the repository in Vercel and deploy. Without a `DATABASE_URL` the site ships with built-in sample data; accounts and forms are switched off.
+
+**Full site:** any host that runs a container or Node.js and keeps connections open. Steps, proxy settings and scaling: [Deployment](docs/DEPLOYMENT.md).
 
 ## Documentation
 
