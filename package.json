@@ -58,7 +58,7 @@
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.12",
     "dotenv": "^18.0.10",
-    "embedded-postgres": "^18.3.0-beta.17",
+    "embedded-postgres": "^19.0.0-beta.20",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prisma": "^6.19.3",
